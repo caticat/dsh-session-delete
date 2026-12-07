@@ -1,0 +1,5 @@
+# Session Delete bundle layer: register the plugin (host service + client menu).
+- insert:
+    - id: session-delete
+      name: '@local/session-delete'
+      config: {}
