@@ -85,7 +85,7 @@ window.__ModuleLoader__.load({
           service: 'sessionDelete',
           namespace: 'sessionDelete',
           method: 'deleteSession',
-          description: 'Delete a session and clean up all of its local data.',
+          description: 'Delete a session and remove its logs, projection cache and workspace membership.',
           invocation: { kind: 'direct' },
           parameters: [
             {
@@ -164,6 +164,10 @@ window.__ModuleLoader__.load({
                   if (!namespace || typeof namespace.deleteSession !== 'function') {
                     throw new Error('sessionDelete namespace is not mounted; refresh the page.');
                   }
+                  const question = (navigator.language || '').startsWith('zh')
+                    ? '永久删除此会话的本地日志和缓存？此操作无法撤销。'
+                    : 'Permanently delete this session’s local log and cache? This cannot be undone.';
+                  if (!window.confirm(question)) return;
                   await namespace.deleteSession(sessionId);
                   ctx.contextMenus.notify(t('menu.deleted'), true);
                 } catch (error) {
