@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Session delete",
+    "description": "Adds a red Delete session entry to the session sidebar menu and removes the session together with all of its local data."
+  }
+}
