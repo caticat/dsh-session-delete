@@ -2,7 +2,7 @@ import { readdir, rm, rmdir } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 
-export const inject = ['workspaceRegistry', 'sessionPersistence', 'sessions'];
+export const inject = ['workspaceRegistry', 'sessionPersistence', 'sessions', 'agents', 'sessionProjectionCache'];
 
 const REMOTE_METHODS_KEY = '@deepseek-ai/dsh-typert-protocol/remote-methods';
 
@@ -55,10 +55,20 @@ class SessionDeleteService {
       attachmentsSkipped: true,
       clientNotified: false,
     };
-    const assertCold = () => {
-      if (ctx.sessions.get(id)) throw new Error('会话仍驻留在内存中。请切换到其他会话，重启 DSH 后直接从侧栏删除。');
-    };
-    assertCold();
+    const resident = ctx.sessions.get(id);
+    if (resident) {
+      const agent = ctx.agents.get(id);
+      // DSH 0.2.2-rc.5 registers the per-agent teardown on the loop fiber.
+      // Calling the child scope's raw disposer alone leaves the writer registered.
+      const parent = agent?.ctx?.fiber?.parent?.fiber;
+      const effects = Array.from(parent?._disposables ?? []).filter(effect =>
+        effect[Symbol.for('cordis.effect')]?.label === 'agentLoop.scope(' + id + ')');
+      if (agent?.session !== resident || effects.length !== 1) {
+        throw new Error('无法安全释放此会话；请检查 DSH 与插件版本。');
+      }
+      await effects[0]();
+      if (ctx.sessions.get(id)) throw new Error('会话尚未释放，请稍后重试。');
+    }
     const snapshot = await ctx.sessionPersistence.stat(id);
     const path = snapshot?.location?.path;
     const generation = /^session\.v\d+\.jsonl(?:\.zstd)?$/;
@@ -81,7 +91,9 @@ class SessionDeleteService {
       if (error.code !== 'ENOENT') throw error;
       records = [];
     }
-    assertCold();
+    if (ctx.sessions.get(id)) throw new Error('会话已重新打开，请重试。');
+    // Queue behind the checkpoint written by the session/disposed listener.
+    summary.cacheDeleted = await ctx.sessionProjectionCache.requireTable().delete(id);
     for (const name of records) {
       if (name === id + '.json' || name.startsWith(id + '.json.bak.')) {
         await rm(join(cacheDir, name), { force: true });

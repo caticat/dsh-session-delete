@@ -24,6 +24,8 @@ async function fixture(t) {
   const calls = [];
   const ctx = {
     waterfall: async () => [],
+    agents: { get: () => undefined },
+    sessionProjectionCache: { requireTable: () => ({ delete: async () => false }) },
     sessions: { get: () => undefined },
     sessionPersistence: { stat: async () => ({ header: { id }, location: { kind: 'jsonl', path: log } }) },
     workspaceRegistry: {
@@ -79,4 +81,18 @@ test('cache failure allows retry before the current log disappears', async t => 
   await writeFile(f.record, 'leftover');
   await f.ctx.service.run(f.id);
   await assert.rejects(access(f.record), { code: 'ENOENT' });
+});
+
+test('idle resident releases its writer before the queued cache delete and sidebar event', async t => {
+  const f = await fixture(t);
+  let session = { id: f.id };
+  let closed = false;
+  const release = async () => { await access(f.log); session = undefined; closed = true; };
+  release[Symbol.for('cordis.effect')] = { label: 'agentLoop.scope(' + f.id + ')' };
+  f.ctx.sessions.get = () => session;
+  f.ctx.agents.get = () => ({ session, ctx: { fiber: { parent: { fiber: { _disposables: [release] } } } } });
+  f.ctx.sessionProjectionCache.requireTable = () => ({ delete: async () => { assert.ok(closed); return true; } });
+  await f.ctx.service.deleteSession(f.id);
+  await assert.rejects(access(f.log), { code: 'ENOENT' });
+  assert.deepEqual(f.calls.at(-1), ['api-session/removed', f.id]);
 });
