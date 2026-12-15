@@ -1,18 +1,30 @@
 {
   "name": "@local/session-delete",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
-  "description": "Red 'Delete session' menu entry that removes a session with its logs, projection cache and workspace membership.",
+  "description": "Permanently delete sessions or clear workspaces with native confirmation dialogs, removing logs, caches, subagents, schedules, spill files, and unreferenced chat attachments.",
   "type": "module",
+  "engines": {
+    "dsh": ">=0.2.0"
+  },
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
-  "files": ["index.js", "client.js", "cordis.patch.yml", "locale/*.json", "icon.svg"],
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md"
+  ],
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
     "client": {
       "platform": "web",
       "immediately": true,
@@ -20,7 +32,8 @@
         "@deepseek-ai/dsh-client-ui-context-menu",
         "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-api-gateway",
-        "@deepseek-ai/dsh-client-ui-renderer"
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-workspace"
       ]
     }
   }

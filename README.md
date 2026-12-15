@@ -1,21 +1,32 @@
-# DSH Session Delete
+# DSH Session & Workspace Delete
 
-Right-click a session in the DSH sidebar and choose **Delete session**. Confirm to permanently remove its local JSONL log generations, projection-cache record and timestamped cache backups, then clear its pinned, archived and workspace membership records. Storage errors are reported so you can retry.
+Permanently delete individual sessions or batch-clear workspaces directly from the DeepSeek Harness sidebar, using a native-styled DSH confirmation modal (`shell.overlay`).
 
-Finished resident sessions are released automatically before deletion. Stop any active work first.
+## Features
 
-Shared content-addressed attachments, user workspace files and exported copies are retained. DSH does not give this plugin an exclusive reference count for attachment objects. This command operates on one session at a time.
-
-## Install
-
-In DSH Desktop, add this repository as a Git plugin or select its local directory. Enable the bundle and reload the host. Host storage layout checked against DSH Desktop's bundled DSH 0.2.2-rc.5. Run the isolated regression tests with `node --test`.
+- **Delete session permanently**: Right-click any session → **Delete session permanently**.
+  - Removes all log generations (`session.jsonl` / `session.vN.jsonl[.zstd]`), POSIX `session.lock`, and empty session/project directories.
+  - Cleans projection cache records and `.bak.*` backups, pinned/archived flags, and workspace membership.
+  - Cascades to linked subagent sessions, deletes session-targeted scheduled tasks, removes session spill files, and garbage-collects chat attachments (uploaded files & images) that are no longer referenced by any surviving session.
+  - Automatically releases idle resident sessions; for active sessions, displays running work in the modal and offers **Stop & delete**.
+- **Delete workspace & sessions**: Right-click any workspace → **Delete workspace & sessions**.
+  - Batch-deletes all sessions in the workspace and removes the workspace from the sidebar (or optionally keeps the workspace and clears only its sessions).
+  - Supports stopping active sessions or skipping them safely.
+- **Purge archived sessions**: Shown on workspaces that contain archived sessions to permanently clean archived history in one step.
+- **Safety guarantees**: Never touches your project directory or files saved outside DSH storage. Attachment GC is fail-closed—if any surviving log cannot be inspected, shared attachments are preserved.
 
 ## 中文
 
-在侧栏右键选择「删除会话」并确认。插件永久删除该会话的新旧日志、投影缓存和缓存备份，并清理置顶、归档和工作区关联。存储错误会显示在界面中，可以重试。
+在侧栏对会话或工作区右键，使用与 DSH 界面风格一致的原生弹窗执行彻底删除：
 
-已经结束的会话即使仍在内存中，也会先自动释放再删除。仍有任务运行时，请先停止任务。
+- **永久删除会话**：清理全部新旧版本日志（含 v0 `session.jsonl` 及 `vN`）、投影缓存与备份、关联子智能体、指向该会话的定时任务、溢出临时文件，并自动扫描引用回收不再被其他会话使用的对话上传附件/图片，同时清理空目录不留尾巴。若会话正在运行，弹框会列出活动项并提供「停止并删除」。
+- **删除工作区并清空会话**：一键清空工作区下全部会话并移除工作区条目（可选保留工作区仅清会话；绝不删除硬盘上的项目代码目录）。
+- **清理已归档会话**：当工作区存在已归档会话时显示，支持一键永久清理已归档记录。
 
-共享附件、工作区文件和导出副本会保留。安装时在 DSH Desktop 中添加本 Git 仓库或选择本地目录，启用并重新加载宿主。
+## Test
+
+```sh
+node --test session-delete.test.js
+```
 
 MIT

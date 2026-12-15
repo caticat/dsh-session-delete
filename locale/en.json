@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Session delete",
-    "description": "Adds a red Delete session entry to the session sidebar menu and removes the session together with all of its local data."
+    "title": "Session & workspace delete",
+    "description": "Adds native-styled permanent deletion menus for sessions and workspaces. Cleans session logs (all generations), projection caches, linked subagents, scheduled tasks, spill files, and unreferenced chat attachments while keeping project files on disk untouched."
   }
 }
