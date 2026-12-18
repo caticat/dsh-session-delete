@@ -1,6 +1,6 @@
 {
   "name": "@local/session-delete",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Permanently delete sessions or clear workspaces with native confirmation dialogs, removing logs, caches, subagents, schedules, spill files, and unreferenced chat attachments.",
   "type": "module",

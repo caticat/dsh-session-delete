@@ -383,3 +383,21 @@ test('deleteWorkspace clear-archived only deletes archived sessions and keeps wo
   await assert.rejects(access(f.log), { code: 'ENOENT' });
   await access(f.sharedImg);
 });
+
+test('incomplete survivor log prevents attachment cleanup', async t => {
+  const f = await fixture(t);
+  const log = f.snapshots.get(f.survivorId).location.path;
+  await writeFile(log, Buffer.from([0x28, 0xb5]), { flag: 'a' });
+  const summary = await f.ctx.service.deleteSession(f.id, { awaitAttachmentGc: true });
+  assert.equal(summary.attachmentsSkipped, true);
+  await access(f.exclusiveImg);
+  await access(f.sharedImg);
+});
+
+test('invalid mode leaves workspace and logs intact', async t => {
+  const f = await fixture(t);
+  await assert.rejects(f.ctx.service.deleteWorkspace({ workspaceId: 'ws-1', mode: 'typo' }),
+    { code: 'WORKSPACE_DELETE_INVALID_MODE' });
+  await access(f.log);
+  assert.equal(f.workspaces.has('ws-1'), true);
+});

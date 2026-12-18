@@ -3,7 +3,9 @@ import { mkdir, readdir, readFile, rm, rmdir, stat, writeFile } from 'node:fs/pr
 import { basename, dirname, join, resolve } from 'node:path';
 import { homedir, tmpdir } from 'node:os';
 import { setImmediate as yieldImmediate } from 'node:timers/promises';
-import { zstdDecompressSync } from 'node:zlib';
+import { zstdDecompress } from 'node:zlib';
+import { promisify } from 'node:util';
+const decompressFrame = promisify(zstdDecompress);
 
 export const inject = [
   'workspaceRegistry',
@@ -22,7 +24,7 @@ const ZSTD_MAGIC = 0xFD2FB528;
 const DEFAULT_SPILL_PREFIX = 'dsh-spill-';
 const SESSION_LOCK_FILE = 'session.lock';
 const CACHE_SUBDIR = ['storages', 'session_projcache', 'sessions'];
-const DIGEST_INDEX_VERSION = 1;
+const DIGEST_INDEX_VERSION = 2;
 const DIGEST_INDEX_SUBDIR = ['cache', 'session-delete'];
 const DIGEST_INDEX_FILE = 'digest-index.v1.json';
 const DIGEST_YIELD_BUDGET_MS = 16;
@@ -122,6 +124,9 @@ function scanZstdFrames(buffer) {
     }
     frames.push({ start, end: offset });
   }
+  if ((frames.at(-1)?.end ?? 0) !== buffer.length) {
+    throw new Error('Incomplete zstd log; cannot rule out attachment references');
+  }
   return frames;
 }
 
@@ -137,7 +142,7 @@ function collectDigestsFromText(text, targetSet) {
 
 /**
  * Scan one plain `.jsonl` or concatenated-frame `.jsonl.zstd` file for `sha256:<64hex>` refs.
- * Uses synchronous per-frame decompression with cooperative event-loop yields and a fast
+ * Uses asynchronous per-frame decompression with cooperative event-loop yields and a fast
  * `Buffer.includes('sha256:')` pre-filter so UTF-8 decoding + regex only run on matching frames.
  */
 async function scanLogFileDigests(filePath) {
@@ -151,17 +156,18 @@ async function scanLogFileDigests(filePath) {
   }
   const frames = scanZstdFrames(raw);
   if (frames.length === 0) return found;
+  let tail = Buffer.alloc(0);
   let deadline = performance.now() + DIGEST_YIELD_BUDGET_MS;
   for (let i = 0; i < frames.length; i++) {
     const fr = frames[i];
-    try {
-      const plain = zstdDecompressSync(raw.subarray(fr.start, fr.end));
-      if (plain.includes(SHA256_NEEDLE)) {
-        collectDigestsFromText(plain.toString('utf8'), found);
-      }
-    } catch {
-      // Best-effort decode for reference scanning; skip any corrupt tail frame.
-    }
+    const plain = await decompressFrame(raw.subarray(fr.start, fr.end), {
+      maxOutputLength: 64 * 1024 * 1024,
+    });
+    // A 71-byte reference may straddle adjacent frames.
+    const edge = Buffer.concat([tail, plain.subarray(0, 70)]);
+    if (edge.includes(SHA256_NEEDLE)) collectDigestsFromText(edge.toString('utf8'), found);
+    tail = plain.length >= 70 ? Buffer.from(plain.subarray(-70)) : edge.subarray(-70);
+    if (plain.includes(SHA256_NEEDLE)) collectDigestsFromText(plain.toString('utf8'), found);
     if ((i & 31) === 31 && performance.now() >= deadline) {
       await yieldImmediate();
       deadline = performance.now() + DIGEST_YIELD_BUDGET_MS;
@@ -624,8 +630,8 @@ async function collectDescendantSessionIds(ctx, rootIds) {
 
   const queue = [...rootIds];
   const inspected = new Set();
-  while (queue.length > 0) {
-    const current = queue.shift();
+  for (let pos = 0; pos < queue.length; pos++) {
+    const current = queue[pos];
     if (inspected.has(current)) continue;
     inspected.add(current);
 
@@ -666,8 +672,8 @@ async function collectDescendantSessionIds(ctx, rootIds) {
           if (h?.origin === 'subagent' && h.parentSession) addLink(h.parentSession, h.id);
         }
         const fallbackQueue = [...all];
-        while (fallbackQueue.length > 0) {
-          const current = fallbackQueue.shift();
+        for (let pos = 0; pos < fallbackQueue.length; pos++) {
+          const current = fallbackQueue[pos];
           const children = byParent.get(current);
           if (!children) continue;
           for (const child of children) {
@@ -713,10 +719,15 @@ async function stopSessionWork(ctx, sessionId) {
     try {
       if (typeof agent.cancel === 'function') agent.cancel({ kind: 'disposed' });
       if (typeof agent.whenIdle === 'function') {
-        await Promise.race([
-          agent.whenIdle(),
-          new Promise(r => setTimeout(r, 8000)),
-        ]);
+        let timer;
+        try {
+          await Promise.race([
+            agent.whenIdle(),
+            new Promise(r => { timer = setTimeout(r, 8000); }),
+          ]);
+        } finally {
+          clearTimeout(timer);
+        }
       }
     } catch {
       // Proceed to teardown check.
@@ -892,6 +903,9 @@ class SessionDeleteService {
       stopActivity = false,
       awaitAttachmentGc = false,
     } = request;
+    if (!['delete-workspace-and-sessions', 'clear-sessions', 'clear-archived'].includes(mode)) {
+      throw codedError('WORKSPACE_DELETE_INVALID_MODE', '无效的工作区删除模式。');
+    }
 
     if (typeof workspaceId !== 'string' || workspaceId.trim() === '') {
       throw codedError('WORKSPACE_DELETE_INVALID_ID', '无效的工作区 ID。');
@@ -998,6 +1012,9 @@ class SessionDeleteService {
 
     // 1) Collect target session + any descendant subagent sessions (bottom-up order).
     const allIds = await collectDescendantSessionIds(ctx, [id]);
+    for (const sid of allIds) {
+      if (normalizeSessionId(sid) !== sid) throw codedError('SESSION_DELETE_INVALID_ID', '无效的子会话 ID。');
+    }
     const allIdSet = new Set(allIds);
 
     // 2) Activity guard across the whole lineage.
