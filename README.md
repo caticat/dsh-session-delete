@@ -1,5 +1,15 @@
 # DSH Session & Workspace Delete
 
+> **Deprecated / 已废弃**
+>
+> This plugin has been superseded by **[dsh-session-manager](https://github.com/caticat/dsh-session-manager)**, which includes permanent session/workspace deletion alongside unified session & workspace search, alphabetical sidebar ordering, and workspace archive hiding. This repository will no longer receive updates.
+>
+> 本插件已废弃，功能已完整整合至 **[dsh-session-manager](https://github.com/caticat/dsh-session-manager)**（同时包含会话/工作区快搜、侧栏字母排序与工作区隐藏归档），后续不再更新。请卸载本插件并迁移至：
+>
+> ```sh
+> dsh plugin --profile desktop add github:caticat/dsh-session-manager
+> ```
+
 Permanently delete individual sessions or batch-clear workspaces directly from the DeepSeek Harness sidebar, using a native-styled DSH confirmation modal (`shell.overlay`).
 
 ## Features

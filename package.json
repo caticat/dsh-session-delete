@@ -1,11 +1,11 @@
 {
   "name": "@local/session-delete",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
-  "description": "Permanently delete sessions or clear workspaces with native confirmation dialogs, removing logs, caches, subagents, schedules, spill files, and unreferenced chat attachments.",
+  "description": "[Deprecated] Merged into dsh-session-manager (https://github.com/caticat/dsh-session-manager). Permanently delete sessions or clear workspaces with native confirmation dialogs.",
   "type": "module",
   "engines": {
-    "dsh": ">=0.2.0"
+    "dsh": ">=0.2.0 <0.5.0-0"
   },
   "exports": {
     ".": "./index.js",

@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Session & workspace delete",
-    "description": "Adds native-styled permanent deletion menus for sessions and workspaces. Cleans session logs (all generations), projection caches, linked subagents, scheduled tasks, spill files, and unreferenced chat attachments while keeping project files on disk untouched."
+    "title": "[Deprecated] Session & workspace delete",
+    "description": "Deprecated: All features of this plugin have been merged into dsh-session-manager (https://github.com/caticat/dsh-session-manager). This plugin is no longer maintained; please uninstall it and migrate to dsh-session-manager."
   }
 }

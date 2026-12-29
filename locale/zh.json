@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "会话与工作区彻底删除",
-    "description": "在会话与工作区右键菜单中提供原生风格的彻底删除功能，一并清理日志、投影缓存、关联子智能体、定时任务、溢出临时文件及不再被其他会话引用的对话附件；绝不触碰项目目录中的源码与另存文件。"
+    "title": "[已废弃] 会话与工作区彻底删除",
+    "description": "【已废弃】本插件功能已完整整合至 dsh-session-manager（https://github.com/caticat/dsh-session-manager），不再继续更新。请卸载本插件并改用 dsh-session-manager。"
   }
 }
